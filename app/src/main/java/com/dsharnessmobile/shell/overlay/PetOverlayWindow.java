@@ -9,9 +9,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -40,6 +42,9 @@ import java.util.concurrent.ThreadFactory;
  *   <li><b>拖动时间戳</b>：只有 {@code moveTo}（用户拖动）更新
  *       {@link #lastUserMoveAt()}；{@code PetOverlayService} 用它在 3 秒内忽略
  *      请求文件里的旧 x/y，防止拖动时被陈旧位置弹回。</li>
+ *   <li><b>面板可聚焦</b>：页面调用 {@code DshOverlayHost.setFocusMode(true)} 时临时去掉
+ *       {@code FLAG_NOT_FOCUSABLE}、允许输入法，让内嵌的 DSH 面板能直接打字；收起面板后
+ *       恢复不可聚焦的桌宠窗口（BACK 键转给页面收起面板）。</li>
  *   <li><b>cookie 读取走壳现有鉴权类</b>：{@link EngineAuth#cookie(Context)}（Kotlin
  *      object，Java 侧为 {@code EngineAuth.INSTANCE}）优先；返回 null 时在后台线程调用
  *      {@link EngineAuth#refresh(Context)}（源码注释要求不得在主线程调用，含同步 HTTP），
@@ -79,6 +84,8 @@ final class PetOverlayWindow {
     private boolean touchDragging;
     /** 菜单打开时由页面关掉原生拖动，避免滑块/按钮手势被窗口拖动吞掉。 */
     private volatile boolean dragEnabled = true;
+    /** 面板模式：可聚焦、可弹输入法（页面 setFocusMode 切换；默认 false = 桌宠不可聚焦）。 */
+    private volatile boolean focusMode = false;
     private float touchDownRawX;
     private float touchDownRawY;
     private int dragStartX;
@@ -199,6 +206,7 @@ final class PetOverlayWindow {
             webView = null;
             params = null;
             loadedUrl = null;
+            focusMode = false;
             cookieExecutor.shutdownNow();
         });
     }
@@ -231,20 +239,41 @@ final class PetOverlayWindow {
         view.setWebViewClient(new WebViewClient());
         view.addJavascriptInterface(new Bridge(), "DshOverlayHost");
         view.setOnTouchListener((v, event) -> handleDragTouch(event));
+        view.setOnKeyListener((v, keyCode, event) -> handlePanelKey(keyCode, event));
 
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
-        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
+        int flags = windowFlags(false);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 width, height, type, flags, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.setTitle("dsh-pet-overlay:" + id);
         params = lp;
         webView = view;
+    }
+
+    /** 窗口标志：默认不可聚焦（桌宠不吃按键、不弹输入法）；面板模式由 setFocusMode 切到可聚焦。 */
+    private static int windowFlags(boolean focusable) {
+        int flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
+        if (!focusable) flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        return flags;
+    }
+
+    /**
+     * 面板模式下的 BACK 键：转给页面 {@code window.__dshOverlayBack()}（收起 DSH 面板）。
+     * 桌宠窗口不可聚焦，收不到按键，所以这里没有回归风险。
+     */
+    private boolean handlePanelKey(int keyCode, KeyEvent event) {
+        if (!focusMode || keyCode != KeyEvent.KEYCODE_BACK || event.getAction() != KeyEvent.ACTION_UP) return false;
+        WebView view = webView;
+        if (view == null) return false;
+        view.evaluateJavascript(
+                "(function(){try{return (window.__dshOverlayBack&&window.__dshOverlayBack())||''}catch(e){return ''}})()",
+                null);
+        return true;
     }
 
     /**
@@ -404,6 +433,54 @@ final class PetOverlayWindow {
         @JavascriptInterface
         public void setDragEnabled(boolean enabled) {
             dragEnabled = enabled;
+        }
+
+        /**
+         * 面板模式：true = 可聚焦 + 允许输入法（悬浮窗内嵌的 DSH 面板可以直接打字）；
+         * false = 恢复不可聚焦的桌宠窗口。旧页面不调用时保持默认，行为与之前一致。
+         */
+        @JavascriptInterface
+        public void setFocusMode(boolean enabled) {
+            main.post(() -> {
+                WindowManager.LayoutParams lp = params;
+                WebView view = webView;
+                if (lp == null || view == null) return;
+                focusMode = enabled;
+                try {
+                    lp.flags = windowFlags(enabled);
+                    lp.softInputMode = enabled
+                            ? (WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                                | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED)
+                            : WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;
+                    if (enabled) {
+                        view.setFocusable(true);
+                        view.setFocusableInTouchMode(true);
+                    } else {
+                        InputMethodManager imm = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+                        if (imm != null) imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+                        view.clearFocus();
+                    }
+                    if (view.getParent() != null) windowManager.updateViewLayout(view, lp);
+                    if (enabled) view.requestFocus();
+                } catch (Throwable error) {
+                    Log.w(TAG, "setFocusMode failed", error);
+                }
+            });
+        }
+
+        /** 宿主能力表：页面据此判断能否在面板内直接打字（旧壳没有这个方法）。 */
+        @JavascriptInterface
+        public String capabilities() {
+            JSONObject json = new JSONObject();
+            try {
+                json.put("protocol", 2);
+                json.put("focusMode", true);
+                json.put("drag", true);
+                json.put("openDsh", true);
+            } catch (Throwable ignored) {
+                /* JSONObject.put 不会失败，兜底 */
+            }
+            return json.toString();
         }
 
         /** 页面菜单“回到 DSH”：把宿主 App 带到前台；系统后台启动限制失败时静默。 */
