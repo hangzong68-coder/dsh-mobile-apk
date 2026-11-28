@@ -1,6 +1,7 @@
 package com.dsharnessmobile.shell.overlay;
 
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
@@ -73,9 +74,11 @@ final class PetOverlayWindow {
     private volatile long lastUserMoveAt;
 
     /* ── 原生拖动（本轮要求：不依赖页面 screenX/clientX，由宿主 OnTouchListener 处理） ── */
-    /** 8dp 触摸 slop：未超过它视为点击，交给 WebView 页面处理。 */
+    /** 16dp 触摸 slop：未超过它视为点击，交给 WebView 页面处理。 */
     private final float dragSlopPx;
     private boolean touchDragging;
+    /** 菜单打开时由页面关掉原生拖动，避免滑块/按钮手势被窗口拖动吞掉。 */
+    private volatile boolean dragEnabled = true;
     private float touchDownRawX;
     private float touchDownRawY;
     private int dragStartX;
@@ -101,7 +104,7 @@ final class PetOverlayWindow {
             return thread;
         };
         this.cookieExecutor = Executors.newSingleThreadExecutor(factory);
-        this.dragSlopPx = 8f * context.getResources().getDisplayMetrics().density;
+        this.dragSlopPx = 16f * context.getResources().getDisplayMetrics().density;
     }
 
     String id() {
@@ -249,7 +252,7 @@ final class PetOverlayWindow {
      *
      * <p>规则（与需求一致）：
      * ACTION_DOWN 记录 rawX/rawY 与窗口当前 x/y，返回 false 让页面拿到 DOWN（保留点击）；
-     * ACTION_MOVE 超过 8dp slop 才算拖动：此后用「起始窗口位置 + raw 位移」更新
+     * ACTION_MOVE 超过 16dp slop 才算拖动：此后用「起始窗口位置 + raw 位移」更新
      * params.x/y（按屏幕范围限位），updateViewLayout，同时给 WebView 发 ACTION_CANCEL
      * 终止页面手势，并返回 true 吞掉后续事件；
      * ACTION_UP 若发生过拖动，更新 lastUserMoveAt 并 scheduleGeometry() 落盘位置；
@@ -258,6 +261,7 @@ final class PetOverlayWindow {
     private boolean handleDragTouch(MotionEvent event) {
         WindowManager.LayoutParams lp = params;
         if (lp == null) return false;
+        if (!dragEnabled) return false;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 touchDownRawX = event.getRawX();
@@ -395,6 +399,25 @@ final class PetOverlayWindow {
 
     /** 注入到页面的 window.DshOverlayHost。 */
     private final class Bridge {
+
+        /** 页面菜单打开时临时关闭原生拖动（滑块/按钮需要拿到触摸序列）。 */
+        @JavascriptInterface
+        public void setDragEnabled(boolean enabled) {
+            dragEnabled = enabled;
+        }
+
+        /** 页面菜单“回到 DSH”：把宿主 App 带到前台；系统后台启动限制失败时静默。 */
+        @JavascriptInterface
+        public void openDsh() {
+            try {
+                Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                if (launch == null) return;
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                context.startActivity(launch);
+            } catch (Throwable error) {
+                Log.w(TAG, "openDsh failed", error);
+            }
+        }
 
         @JavascriptInterface
         public void moveTo(int x, int y) {
