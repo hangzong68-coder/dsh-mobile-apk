@@ -37,7 +37,7 @@ on:
         default: release
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   debug-arm64:
