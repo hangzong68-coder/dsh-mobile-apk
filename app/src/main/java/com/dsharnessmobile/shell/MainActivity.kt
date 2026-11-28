@@ -455,6 +455,9 @@ class MainActivity : ComponentActivity() {
     }
     guideRenderer.showWeb()
     engineFlow.startFreezeWatchdog()
+    // dsh-bigfish-overlay：引擎页面已确认可达（三条成功路径的 showWeb 汇合点），
+    // 按需启动透明悬浮窗服务；没有 SYSTEM_ALERT_WINDOW 时跳系统「显示在其他应用上层」页。
+    runCatching { com.dsharnessmobile.shell.overlay.PetOverlayBootstrap.ensureRunning(this) }
   }
 
   /**

@@ -11,6 +11,8 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <!-- dsh-bigfish-overlay host：Android 14+ 的 specialUse 前台服务需要此权限。 -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <!-- 0.13.0 F2/M3.4：开机自启（恢复用户同意的状态）与前台唤醒锁（标准档位）；电池优化白名单引导。 -->
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -58,6 +60,17 @@
     <service
       android:name=".OverlayService"
       android:exported="false" />
+
+    <!-- dsh-bigfish-overlay host：host contract v1 的桌面悬浮窗服务。
+         读 /sdcard/.dsh-phone/pet-overlay.json，建透明 WebView 窗口，回写 pet-overlay.state.json。 -->
+    <service
+      android:name=".overlay.PetOverlayService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="dsh pet desktop overlay window" />
+    </service>
 
     <!-- 0.13.5 W4：设备控制无障碍服务（语义控制面：按需取节点快照 + performAction）。
          用户在系统设置里开启一次即生效；未开启时控制通道失败关闭（回退 ADB 通道）。

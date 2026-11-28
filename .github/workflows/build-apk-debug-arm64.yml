@@ -51,11 +51,42 @@ on:
         options: [release, tree]
         default: release
       release_tag:
-        description: '版本号绑定与快照来源的 release 标签（留空 = 最新已发布 release）'
+        description: '版本号绑定与快照来源的 release 标签（留空 = 上游最新已发布 release）'
         type: string
-        default: ''
+        default: 'v0.15.0-preview'
+      upstream_repo:
+        description: '提供快照/版本绑定的上游仓库（owner/repo）'
+        type: string
+        default: 'kelai141/dsh-mobile-apk'
       publish:
         description: '构建成功后把 APK 附到该 Release（默认只上传 Actions 产物）'
+        type: boolean
+        default: false
+  # build.yml 通过 workflow_call 复用同一条调试链（避免复制实现）。
+  workflow_call:
+    inputs:
+      suffix:
+        description: '指定 8 位随机段（留空 = 自动随机）'
+        type: string
+        default: ''
+      version_code:
+        description: '指定 versionCode（留空 = release 绑定值 + 1）'
+        type: string
+        default: ''
+      snapshot_source:
+        description: '快照来源：release（默认）或 tree'
+        type: string
+        default: release
+      release_tag:
+        description: '版本号绑定与快照来源的 release 标签（留空 = 上游最新已发布 release）'
+        type: string
+        default: 'v0.15.0-preview'
+      upstream_repo:
+        description: '提供快照/版本绑定的上游仓库（owner/repo）'
+        type: string
+        default: 'kelai141/dsh-mobile-apk'
+      publish:
+        description: '构建成功后把 APK 附到该 Release'
         type: boolean
         default: false
 
@@ -92,6 +123,23 @@ jobs:
           # 浅检出或没有 tag 都会让「绑定值」退化成猜测。
           fetch-depth: 0
           lfs: false
+      - name: 取上游 release tag（快照来源 + versionCode 绑定真源）
+        if: inputs.snapshot_source == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_REPO: ${{ inputs.upstream_repo }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          tag="${RELEASE_TAG:-$(gh release view --repo "$UPSTREAM_REPO" --json tagName --jq .tagName)}"
+          test -n "$tag"
+          if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            git remote add upstream "https://github.com/$UPSTREAM_REPO.git" 2>/dev/null || true
+            git fetch --depth 1 upstream "refs/tags/$tag:refs/tags/$tag"
+          fi
+          echo "VERSION_TAG=$tag" >> "$GITHUB_ENV"
+
       - name: 缓存底座归档（命中则跳过 LFS 拉取）
         id: lfs-base
         uses: actions/cache@v4
@@ -232,19 +280,21 @@ jobs:
           INPUT_VERSION_CODE: ${{ inputs.version_code }}
           INPUT_SNAPSHOT_SOURCE: ${{ inputs.snapshot_source }}
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_UPSTREAM_REPO: ${{ inputs.upstream_repo }}
+          GH_REPO: ${{ inputs.upstream_repo }}
           # gh release download/view 需要令牌；写在 env 而不是 run 的内联字符串里。
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           args=(--abi "$ABI")
           if [[ "$INPUT_SNAPSHOT_SOURCE" == "release" ]]; then
-            if [[ -n "$INPUT_RELEASE_TAG" ]]; then
-              args+=(--from-release "$INPUT_RELEASE_TAG")
-            else
-              args+=(--from-release)
-            fi
+            # 快照/版本绑定一律取上游 release：GH_REPO 让脚本内部的 gh release
+            # download/view 落到 $INPUT_UPSTREAM_REPO（默认 kelai141/dsh-mobile-apk）。
+            # 上游 v0.15.0-preview 的真实资产名已核实：snapshot-arm64.tar.xz、MANIFEST.txt。
+            tag="${INPUT_RELEASE_TAG:-${VERSION_TAG:-}}"
+            test -n "$tag"
+            args+=(--from-release "$tag" --release-tag "$tag")
           fi
-          if [[ -n "$INPUT_RELEASE_TAG" ]]; then args+=(--release-tag "$INPUT_RELEASE_TAG"); fi
           if [[ -n "$INPUT_SUFFIX" ]]; then args+=(--suffix "$INPUT_SUFFIX"); fi
           if [[ -n "$INPUT_VERSION_CODE" ]]; then args+=(--version-code "$INPUT_VERSION_CODE"); fi
           node scripts/build-apk-debug.mjs "${args[@]}"

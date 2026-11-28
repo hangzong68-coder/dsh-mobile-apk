@@ -1,0 +1,96 @@
+app/src/main/java/com/dsharnessmobile/shell/ConsoleTerminalEnv.kt:10: * `strings libncursesw.so.6.5` 给出 `/data/data/com.termux/files/usr/share/terminfo`，
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:833:   * 为什么必须显式取而不是让判据从路径反推：真机上这棵树的路径可能正写成 `/data/data/<pkg>`
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:2983:    // Cert paths hardcoded at Termux package build time (/data/data/com.termux/...) break after the
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:2992:        // 快照 node 编译期硬编码 OpenSSL 配置路径 /data/data/com.termux/...（app 域不可读）：
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:3005:      // userInfo().shell 解析成 **Termux 编译期前缀**（实测 /data/data/com.termux/files/usr/bin/bash，
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:3007:      //   subprocess-local: command "/data/data/com.termux/files/usr/bin/bash" is not an executable file
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:3017:      // `/data/data/…/.local/share/pnpm/store/v10`；两路径 **inode 相同**（用户实测 719892）
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:3051:      "TERMUX_APP__LEGACY_DATA_DIR" to "/data/data/com.dsharnessmobile.shell",
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:3622: * （node_modules 链自 `/data/user/0/…`，pnpm 想用 `/data/data/…`；用户实测两路径 inode 相同）。
+app/src/main/java/com/dsharnessmobile/shell/EngineManager.kt:3623: * 根因是 pnpm 按 CWD/HOME 自推 store 位置，而 Android 上 `/data/data/<pkg>` 与
+app/src/main/java/com/dsharnessmobile/shell/FileIncoming.kt:40:   * 不携带任何读授权）。前缀匹配一旦放行 `/data/data/<pkg>/`，等于「谁都能让 DSH 把私有目录
+app/src/main/java/com/dsharnessmobile/shell/OverlayViewTypes.kt:106:   * (/data/data/<pkg>/files/home/...) that pushes the meaningful file name off a one-line row.
+app/src/main/java/com/dsharnessmobile/shell/OwnershipRepair.kt:37:      (user == 0 && dataDir == "/data/data/" + PACKAGE_NAME)
+app/src/main/java/com/dsharnessmobile/shell/RepairTools.kt:54:      "/data/data/" + context.packageName,
+app/src/main/java/com/dsharnessmobile/shell/RuntimeTree.kt:93:   * `/data/user/0/<pkg>/...` 与 `/data/data/<pkg>/...`（互为软链）。快照里的绝对链接可能写成任一种，
+app/src/main/java/com/dsharnessmobile/shell/RuntimeTree.kt:100:   *   **必须由调用方注入**，不能从 [libDirPath] 反推：真机上这棵树的路径可能正写成 `/data/data/<pkg>`
+app/src/main/java/com/dsharnessmobile/shell/RuntimeTree.kt:108:    // `/data/data/<pkg>` 就是 `/data/user/0/<pkg>` 的软链，这条等价**只在 user 0 成立**。user 10 的应用
+app/src/main/java/com/dsharnessmobile/shell/UndoGate.kt:802:        // 2026-08-23 真机实测：快照 node 编译期 openssl.cnf 路径为 /data/data/com.termux/...（不可读），
+app/src/main/java/com/dsharnessmobile/shell/PrefixRelocation.kt:39:   * 同用户等价：`/data/user/<N>/<pkg>` ↔ `/data/data/<pkg>` 互为软链**仅当** N 是当前用户。
+app/src/main/java/com/dsharnessmobile/shell/PrefixRelocation.kt:50:      base.startsWith("/data/user/0/") -> "/data/data/" + base.removePrefix("/data/user/0/")
+app/src/main/java/com/dsharnessmobile/shell/PrefixRelocation.kt:51:      base.startsWith("/data/data/") -> "/data/user/0/" + base.removePrefix("/data/data/")
+app/src/main/java/com/dsharnessmobile/shell/SnapshotExtractor.kt:876:   * atomic swap. Termux residue (`/data/data/com.termux/...`) and escaping targets
+scripts/build-snapshot-013.mjs:75:const OLD_PREFIX = '/data/data/com.termux/files/usr'
+scripts/build-snapshot-013.mjs:661://   /data/data/com.termux/files/usr/lib；而**已发布的 v0.14.10 官方快照**里 usr/bin
+scripts/build-snapshot-013.mjs:799:// /data/data/com.termux/files/usr/libexec/git-core（app 域不存在）；git-remote-https /
+scripts/build-snapshot-013.mjs:827:// （/data/data/com.termux/files/usr/bin/sh，应用域不存在）。同类对照：--exec-path 有
+scripts/build-snapshot-013.mjs:1086:// Termux 的 apt/apt-get/dpkg 二进制内置 /data/data/com.termux/files/usr 编译期路径；
+scripts/build-snapshot-013.mjs:1090://     "Unable to read /data/data/com.termux/.../apt.conf.d Permission denied"）；
+scripts/build-snapshot-013.mjs:1110:// 编译期旧前缀（com.termux）的符号链接——app 域访问 /data/data/com.termux 必 EACCES → GPG 校验
+scripts/build-snapshot-013.mjs:1157:// 包内绝对路径 `/data/data/com.termux/...` 当作相对路径搬进 usr 树——纯冗余（PATH 不会搜到），
+scripts/build-snapshot-013.mjs:1159:log('剔除错位目录 usr/data/data/...（relocate 残留）…')
+scripts/build-snapshot-013.mjs:1288://   W dsh-snap: skipping unsafe symlink: usr/etc/alternatives/editor -> /data/data/com.termux/files/usr/bin/nano
+scripts/build-snapshot-013.mjs:1290://                                        -> /data/data/com.termux/files/usr/lib/node_modules/@deepseek-ai/dsh/node_modules/micromark
+scripts/build-snapshot-013.mjs:1292:// 「Termux residue（/data/data/com.termux/...）一律拒绝」「逃逸目标一律拒绝」）——在线更新快照走明文
+scripts/build-snapshot-013.mjs:1297://     其绝对链是 Termux 惯例前缀 `/data/data/com.termux/files/usr/...`；
+scripts/build-snapshot-013.mjs:1525:    + ` b=[m.name for m in t if m.issym() and m.linkname.startswith('/data/data/com.termux')];`
+scripts/check-code-map-anchor-baseline.json:1586:      "$t1 = & $adb -s $Serial shell \"run-as com.termux sh /data/data/com.termux/files/home/run-t1.sh\" 2>&1 | Out-String"
+scripts/check-code-map-anchor-baseline.json:1718:      "const DIR = '/data/data/' + PKG + '/files'"
+scripts/check-prefix-residue.sh:4:# 用途：app 安装/升级后自检「旧前缀 /data/data/com.termux 残留」的实际影响面。
+scripts/check-prefix-residue.sh:14:#   P5 错位目录：usr/data/data/com.termux/... 冗余文件（警示，非致命）
+scripts/check-prefix-residue.sh:70:  echo "P2 apt 真实执行: FAIL（仍读旧前缀 /data/data/com.termux——wrapper 未生效）"
+scripts/check-prefix-residue.sh:84:      /data/data/com.termux*) echo "P3 $a: FAIL（链接仍指旧前缀: $tgt）"; FAIL=1;;
+scripts/check-prefix-residue.sh:103:if grep -q -- "/data/data/com.termux/files/usr/bin/sh" "$B/bin/git.real" 2>/dev/null; then
+scripts/check-prefix-residue.sh:126:if [ -d "$B/data/data/com.termux" ]; then
+scripts/check-prefix-residue.sh:127:  n=$(find "$B/data/data/com.termux" -type f 2>/dev/null | wc -l)
+scripts/check-prefix-residue.sh:128:  echo "P5 错位目录: WARN（$B/data/data/com.termux 存在 $n 个文件——纯冗余，不影响运行；构建链应剔除）"
+scripts/check-profile-undici-resolution.mjs:140: *   /data/data/com.dsharnessmobile.shell/files/usr/... —— 那条是基座建的，正确。
+scripts/check-profile-undici-resolution.mjs:143: *   · 绝对目标：只接受设备前缀（/data/data/<pkg>/files/usr 或 /data/user/0/<pkg>/files/usr），
+scripts/check-profile-undici-resolution.mjs:150:  '/data/data/com.dsharnessmobile.shell/files/usr',
+scripts/contract.json:939:    "device": "/data/data/com.dsharnessmobile.shell/files/home/.dsh/profiles",
+scripts/ci-verify-snapshot.py:140:        if not (path.startswith(f'/data/data/{app_id}/') or path.startswith(f'/data/user/0/{app_id}/')):
+scripts/fix-shebang.py:5:A. 编译期残留的 /data/data/com.termux/files/usr 前缀 → 内嵌应用前缀
+scripts/fix-shebang.py:36:    old_prefix = '/data/data/com.termux/files/usr'
+scripts/lib/git-shell-path.mjs:3:// 背景：git 编译期把 SHELL_PATH 写死为 /data/data/com.termux/files/usr/bin/sh（38 B）。
+scripts/lib/git-shell-path.mjs:25:export const SHELL_PATH_OLD = Buffer.from('/data/data/com.termux/files/usr/bin/sh')
+scripts/lib/symlink-sanitize.mjs:7: * `/data/data/com.termux/files/usr/...`：
+scripts/lib/symlink-sanitize.mjs:8: *   - deb 数据树里 bzip2 的 `usr/bin/bzcmp -> /data/data/com.termux/files/usr/bin/bzdiff`；
+scripts/lib/symlink-sanitize.mjs:25: *     `/data/data/com.dsharnessmobile.shell/...` 与别名 `/data/user/0/com.dsharnessmobile.shell/...`
+scripts/lib/symlink-sanitize.mjs:26: *     （Android 上 `/data/user/0/<pkg>` 是指向 `/data/data/<pkg>` 的别名；设备侧判据走
+scripts/lib/symlink-sanitize.mjs:44:export const OLD_DEVICE_PREFIX = '/data/data/com.termux/files'
+scripts/lib/symlink-sanitize.mjs:46:export const APP_DEVICE_PREFIX = '/data/data/com.dsharnessmobile.shell/files'
+scripts/lib/symlink-sanitize.mjs:47:/** 本 App 的别名写法：Android 上 `/data/user/0/<pkg>` 指向 `/data/data/<pkg>`（多用户时为 /data/user/<n>）。 */
+scripts/patches/apply-patches.mjs:376:    check: (s) => s.includes('execPath:(process.env.TERMUX__PREFIX||"/data/data/com.dsharnessmobile.shell/files/usr")+"/bin/node"'),
+scripts/patches/apply-patches.mjs:379:      const NEW = 'execPath:(process.env.TERMUX__PREFIX||"/data/data/com.dsharnessmobile.shell/files/usr")+"/bin/node",cliPath:process.argv[1]'
+scripts/patches/apply-patches.mjs:602:  // 该快照的 zsh 编译期 fpath 指向 /data/data/com.termux/...（本应用不存在），
+scripts/patches/data/subprocess-zsh-fpath-A1.mjs:7: * 本快照里的 zsh 是 Termux 构建，**编译期 fpath 指向 `/data/data/com.termux/files/usr/share/zsh/functions`**，
+scripts/patches/tests/ptc-android-native-A1.test.mjs:22:const prefix = '/data/data/com.dsharnessmobile.shell/files/usr'
+scripts/patches/tests/ptc-android-native-A1.test.mjs:30:  TERMUX_APP__LEGACY_DATA_DIR: '/data/data/com.dsharnessmobile.shell',
+scripts/patches/tests/ptc-android-native-A1.test.mjs:31:  TMPDIR: '/data/data/com.dsharnessmobile.shell/files/home/tmp',
+scripts/patches/tests/ptc-node-wrapper-c1.test.mjs:48:const PREFIX = '/data/data/com.dsharnessmobile.shell/files/usr'
+scripts/relocate-snapshot.py:2:"""Relocate a Termux-derived snapshot rootfs from /data/data/com.termux to the
+scripts/relocate-snapshot.py:5:  1. symlinks whose absolute target starts with /data/data/com.termux ->
+scripts/relocate-snapshot.py:26:OLD = b"/data/data/com.termux"
+scripts/relocate-snapshot.py:27:OLD_S = "/data/data/com.termux"
+scripts/relocate-snapshot.py:71:    """Rewrite an absolute /data/data/com.termux target to a relative link
+scripts/source-build/prepare-termux-bootstrap.py:74:            if target_name.startswith("/") and not target_name.startswith("/data/data/com.termux/files/usr/"):
+scripts/symlink-sanitize.test.mjs:54:    // 目标形如 /data/data/com.termux/files/../../outside/passwd —— 剥前缀后是 ../../outside/passwd，
+scripts/update-snapshot-patch.py:8:路径表单为内嵌包路径（/data/data/com.dsharnessmobile.shell/files/... = /data/user/0/... 同一物理目录）。
+scripts/check-snapshot-node-shims.mjs:25://   N5 两个 shim 文本内不得出现构建期设备绝对前缀（/data/user/<n>/ 或 /data/data/<pkg>/），
+scripts/golden/last-run.json:4:  "args": "{\"command\": \"ls -la /data/data/com.termux/files/home\", \"description\": \"List files in home directory\"}"
+scripts/golden/session-golden.json:4:  "args": "{\"command\": \"ls -la /data/data/com.termux/files/home\", \"description\": \"List files in home directory\"}"
+scripts/make-snapshot.sh:4:ROOT="${DSH_SNAPSHOT_ROOT:-/data/data/com.termux/files}"
+scripts/make-snapshot.sh:101:        bashPath: /data/data/com.termux/files/usr/bin/bash
+scripts/make-snapshot.sh:102:        prefix: /data/data/com.termux/files/usr
+scripts/make-snapshot.sh:103:        home: /data/data/com.termux/files/home
+scripts/make-snapshot.sh:104:        cwd: /data/data/com.termux/files/home
+scripts/make-snapshot.sh:157:sed -i "s|/data/data/com.termux/files/usr/bin/bash|$SNAP_PKG_ROOT/usr/bin/bash|g; s|/data/data/com.termux/files/usr|$SNAP_PKG_ROOT/usr|g; s|/data/data/com.termux/files/home|$SNAP_PKG_ROOT/home|g; s|com\.dshmobile\.shell|com.dsharnessmobile.shell|g" stage-root/home/.dsh/profiles/*/cordis.patch.yml
+scripts/profile-web.cordis.patch.yml:16:        bashPath: /data/data/com.dsharnessmobile.shell/files/usr/bin/bash
+scripts/profile-web.cordis.patch.yml:17:        prefix: /data/data/com.dsharnessmobile.shell/files/usr
+scripts/profile-web.cordis.patch.yml:18:        home: /data/data/com.dsharnessmobile.shell/files/home
+scripts/profile-web.cordis.patch.yml:19:        cwd: /data/data/com.dsharnessmobile.shell/files/home
+scripts/profile-web.cordis.patch.yml:26:        workspaceRoot: /data/data/com.dsharnessmobile.shell/files/home/.dsh/workspaces
+scripts/profile-web.cordis.patch.yml:212:      executable: /data/data/com.dsharnessmobile.shell/files/usr/libexec/dsh-node
+scripts/snapshot-config/install-clang.sh:34:  cp -a "$TMPX/data/data/com.termux/files/usr/." "$B/"
+scripts/snapshot-config/slim.json:2:  "$comment": "快照瘦身清单（体积审计 2026-08-23/09-07）。node-pty prebuilds：win32/darwin 纯死重（Android 永不加载，含 ~52MB .pdb）；reflinkGlobs：pnpm standalone 跨平台 reflink .node（glob 在双引号内不被 shell 展开——删除必须走 find -name）；misplacedDirs：relocate-snapshot 错位产物（usr/data/data/com.termux 子树，PATH 不会搜到）；orphanGlobalNodePackages：global node_modules 中没有任何消费者、而引擎内嵌副本仍保留的重复包；sourcemapDelete：全树 .map（上游包 35.2MB raw，生产不调试源码）。 treeDelete：整树删除（相对 stage/root 的路径）——用于 man 手册页这类整目录死重；extensionDelete：某子树内按扩展名删除（root 相对 stage/root）——用于引擎子树的 .d.ts 类型声明。两者都是**清单驱动**的通用裁剪步（此前只有 sourcemapDelete 一条硬编码特例），由 check-snapshot-builder-output 守「无死键」。 engineStalePackages = 基座引擎树里带出的**上一代**包（登记表没有、闭包到不了）：构建期剔除，check-engine-overlay 反向断言其缺席；若上游将来重新引入同名包，构建会主动中止并要求把该条从这里删掉。 platformDeadPackages=来源链专用：完整 pnpm deploy 在 Linux CI 上按**宿主平台**解析 optional 依赖，把 linux-x64/arm64 的原生载荷一并装进引擎树（正常链从设备基座出发故不含它们）。实测占 1.07 GB。",
+scripts/verify-engine-log-copy.mjs:28:const DIR = '/data/data/' + PKG + '/files'

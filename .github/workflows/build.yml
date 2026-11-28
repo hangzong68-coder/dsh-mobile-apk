@@ -1,0 +1,48 @@
+# 构建 ARM64 调试包（fork：快照取上游 release）
+#
+# 手动触发，编译 arm64 debug APK：
+#   1. checkout 本 fork（fetch-depth: 0，便于取 versionCode 绑定 tag）；
+#   2. 复用 .github/workflows/build-apk-debug-arm64.yml（workflow_call）：release 档会从上游
+#      kelai141/dsh-mobile-apk 的 v0.15.0-preview release 下载 arm64 快照并校验 MANIFEST；
+#   3. 快照资产按仓库标准方式进 app/src/main/assets/：scripts/build-apk-engine.mjs 的
+#      assembleApk() 把快照复制为 app/src/main/assets/snapshot.tar.xz + snapshot.sha256；
+#   4. 执行 :app:assembleDebug，签名/产物形态门禁通过后上传 debug-apk-arm64 artifact。
+#
+# 上游 v0.15.0-preview release 的真实资产名（已通过 release 页面核实，不是猜的）：
+#   - snapshot-arm64.tar.xz  (168,206,700 B；MANIFEST.txt 记录 sha256
+#                              398739bc0ca538c465a0e15d9f34392ecc9a16b85ecb0b3a41ec63ac2eae191c)
+#   - MANIFEST.txt           (1619 B；构建脚本用它核对快照 sha256 与字节数)
+#   - dsh-mobile-apk-v0.15.0-preview-arm64.apk 等其余资产本 workflow 不使用。
+# 脚本内部用 `gh release download --pattern snapshot-<abi>.tar.xz --pattern MANIFEST.txt`；
+# 本 workflow 把 GH_REPO 指向上游仓库，因此 fork 没有 release 资产也能取到上游快照。
+#
+# 本 workflow 不发布 Release、不请求额外 secrets。
+name: 构建ARM64调试包
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '上游 release 标签（快照来源 + versionCode 绑定，默认 v0.15.0-preview）'
+        type: string
+        default: 'v0.15.0-preview'
+      upstream_repo:
+        description: '提供快照/版本绑定的上游仓库（owner/repo）'
+        type: string
+        default: 'kelai141/dsh-mobile-apk'
+      snapshot_source:
+        description: '快照来源：release（默认，上游 release）或 tree（从本 commit 重建）'
+        type: choice
+        options: [release, tree]
+        default: release
+
+permissions:
+  contents: read
+
+jobs:
+  debug-arm64:
+    uses: ./.github/workflows/build-apk-debug-arm64.yml
+    with:
+      release_tag: ${{ inputs.release_tag }}
+      upstream_repo: ${{ inputs.upstream_repo }}
+      snapshot_source: ${{ inputs.snapshot_source }}
